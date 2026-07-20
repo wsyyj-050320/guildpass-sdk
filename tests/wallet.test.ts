@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { hasInjectedWallet, connectWallet, getChainId, switchChain } from '../src/wallet/helpers';
+import {
+  hasInjectedWallet,
+  connectWallet,
+  getChainId,
+  switchChain,
+  onAccountsChanged,
+  onChainChanged,
+} from '../src/wallet/helpers';
+import { GuildPassErrorCode } from '../src/errors/errorCodes';
 
 describe('EIP-1193 Wallet Helpers', () => {
   beforeEach(() => {
@@ -54,6 +62,61 @@ describe('EIP-1193 Wallet Helpers', () => {
         method: 'wallet_switchEthereumChain',
         params: [{ chainId: '0x89' }],
       });
+    });
+  });
+
+  describe('wallet event listeners', () => {
+    it('should subscribe to accountsChanged and return an unsubscribe function', () => {
+      const on = vi.fn();
+      const removeListener = vi.fn();
+      const provider = {
+        request: vi.fn(),
+        on,
+        removeListener,
+      };
+      const callback = vi.fn();
+
+      const unsubscribe = onAccountsChanged(provider, callback);
+      const listener = on.mock.calls[0][1];
+      listener(['0x1234567890123456789012345678901234567890']);
+      unsubscribe();
+
+      expect(on).toHaveBeenCalledWith('accountsChanged', expect.any(Function));
+      expect(callback).toHaveBeenCalledWith(['0x1234567890123456789012345678901234567890']);
+      expect(removeListener).toHaveBeenCalledWith('accountsChanged', listener);
+    });
+
+    it('should subscribe to chainChanged and return an unsubscribe function', () => {
+      const on = vi.fn();
+      const removeListener = vi.fn();
+      const provider = {
+        request: vi.fn(),
+        on,
+        removeListener,
+      };
+      const callback = vi.fn();
+
+      const unsubscribe = onChainChanged(provider, callback);
+      const listener = on.mock.calls[0][1];
+      listener('0x89');
+      unsubscribe();
+
+      expect(on).toHaveBeenCalledWith('chainChanged', expect.any(Function));
+      expect(callback).toHaveBeenCalledWith('0x89');
+      expect(removeListener).toHaveBeenCalledWith('chainChanged', listener);
+    });
+
+    it('should throw a NOT_IMPLEMENTED error when wallet events are unsupported', () => {
+      const provider = {
+        request: vi.fn(),
+      };
+
+      expect(() => onAccountsChanged(provider, vi.fn())).toThrow(
+        expect.objectContaining({ code: GuildPassErrorCode.NOT_IMPLEMENTED }),
+      );
+      expect(() => onChainChanged(provider, vi.fn())).toThrow(
+        expect.objectContaining({ code: GuildPassErrorCode.NOT_IMPLEMENTED }),
+      );
     });
   });
 });

@@ -84,6 +84,36 @@ The SDK keeps the real API key internally and continues to use it for
 authenticated requests. Avoid logging the original constructor config object
 directly if it contains secrets.
 
+## Wallet Event Listeners
+
+Browser wallets that implement EIP-1193 can notify your app when the active
+account or chain changes. The SDK exposes typed listener helpers that return an
+unsubscribe function, so UI code can clean up listeners when a component
+unmounts.
+
+```typescript
+import { onAccountsChanged, onChainChanged } from '@guildpass/sdk';
+
+const stopAccounts = onAccountsChanged(window.ethereum, async (accounts) => {
+  const [activeAccount] = accounts;
+  if (activeAccount) {
+    await client.invalidateWalletCache(activeAccount);
+  }
+});
+
+const stopChain = onChainChanged(window.ethereum, async () => {
+  await client.clearCache();
+});
+
+// Later, during teardown:
+stopAccounts();
+stopChain();
+```
+
+If a provider does not expose `on` and `removeListener`, the helpers throw a
+`GuildPassError` with code `NOT_IMPLEMENTED` so unsupported wallets fail
+explicitly instead of silently leaking listeners.
+
 ## Client Metadata Headers
 
 The SDK can attach lightweight metadata headers to API requests, helping backend
